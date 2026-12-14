@@ -47,16 +47,55 @@ export function normaliseOrigin(origin: string | undefined, mode?: CheckoutMode)
   return originForMode(mode)
 }
 
+/** Exact names the checkout page's own theme reader looks for on its URL hash. */
+export const THEME_HASH_PARAMS = [
+  'theme',
+  'backgroundColor',
+  'textColor',
+  'borderColor',
+  'borderSelectedColor',
+  'primaryColor',
+] as const
+
 /**
- * The frame URL: `<origin>/c/<sessionId>#parentOrigin=<encoded>`.
- *
- * The parent origin rides in the **hash**, never the query string. NPS appends its own return
- * params with a literal `?` instead of `&`, so anything added to a query string that reaches
- * a gateway comes back mangled and swallows the gateway's own transaction id. A hash never
- * leaves the browser.
+ * Optional theming for the embed. Every field is trimmed, URL-encoded, and otherwise
+ * unvalidated — hex-checking and contrast-guarding are the checkout page's job; this module
+ * only has to get the string there intact. A field that is undefined or blank/whitespace-only
+ * is skipped entirely.
  */
-export function frameUrl(origin: string, sessionId: string, parentOrigin: string): string {
-  return `${origin}/c/${encodeURIComponent(sessionId)}#parentOrigin=${encodeURIComponent(parentOrigin)}`
+export interface FrameThemeParams {
+  theme?: string | undefined
+  backgroundColor?: string | undefined
+  textColor?: string | undefined
+  borderColor?: string | undefined
+  borderSelectedColor?: string | undefined
+  primaryColor?: string | undefined
+}
+
+/**
+ * The frame URL: `<origin>/c/<sessionId>#parentOrigin=<encoded>&theme=<encoded>&...`.
+ *
+ * The parent origin — and any theme/colour params — ride in the **hash**, never the query
+ * string. NPS appends its own return params with a literal `?` instead of `&`, so anything
+ * added to a query string that reaches a gateway comes back mangled and swallows the gateway's
+ * own transaction id. A hash never leaves the browser.
+ */
+export function frameUrl(
+  origin: string,
+  sessionId: string,
+  parentOrigin: string,
+  theme: FrameThemeParams = {}
+): string {
+  const entries = [`parentOrigin=${encodeURIComponent(parentOrigin)}`]
+
+  for (const key of THEME_HASH_PARAMS) {
+    const value = theme[key]
+    if (typeof value === 'string' && value.trim() !== '') {
+      entries.push(`${key}=${encodeURIComponent(value.trim())}`)
+    }
+  }
+
+  return `${origin}/c/${encodeURIComponent(sessionId)}#${entries.join('&')}`
 }
 
 /**
