@@ -6,7 +6,7 @@ import * as gateway from '../src/gateway'
 import { instanceCount } from '../src/registry'
 import { SUQOCheckout } from '../src/SUQOCheckout'
 
-import { frame, handlerSpies, ORIGIN, PARAMS_FIXTURE, post } from './render-helpers'
+import { frame, handlerSpies, loadFrame, ORIGIN, PARAMS_FIXTURE, post } from './render-helpers'
 
 /** Ordering and teardown — the parts that are only wrong in the gaps. */
 
@@ -69,6 +69,30 @@ describe('ordering at mount', () => {
 
     act(() => {
       vi.advanceTimersByTime(19_000)
+    })
+
+    expect(handlers.onLoadError).not.toHaveBeenCalled()
+  })
+
+  it('a theme change after the frame is alive does not re-arm the load deadline', () => {
+    // Theme/colour props are documented as frozen at first mount — changing one must not
+    // re-run work the mount effect already did. A theme-only change must not re-trigger
+    // `start()`'s unconditional `armLoad()`, or a frame that is merely slow to become ready
+    // gets a spurious "could not reach the payment form" panel before its own 25s READY
+    // deadline ever has a chance to fire.
+    const handlers = handlerSpies()
+    function Harness({ theme }: { theme?: string }) {
+      return <SUQOCheckout id="cks_a" origin={ORIGIN} theme={theme} {...handlers} />
+    }
+    const { rerender } = render(<Harness theme="dark" />)
+
+    act(() => loadFrame())
+    act(() => post({ type: 'suqo:alive' }))
+
+    rerender(<Harness theme="light" />)
+
+    act(() => {
+      vi.advanceTimersByTime(20_000)
     })
 
     expect(handlers.onLoadError).not.toHaveBeenCalled()
