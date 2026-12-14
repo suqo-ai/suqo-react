@@ -174,20 +174,26 @@ different one from Instagram than from their desktop.
 
 ## Props
 
-| Prop            | Type                                 | Notes                                                                             |
-| --------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
-| `id`            | `string`                             | **Required.** The checkout session id, e.g. `cks_9f2c41a8`                        |
-| `mode`          | `'live' \| 'sandbox'`                | `'live'` → `app.suqo.ai`, `'sandbox'` → `test.suqo.ai`. Defaults to sandbox       |
-| `origin`        | `string`                             | Where the checkout is served from. **Overrides `mode`** when set                  |
-| `title`         | `string`                             | The iframe's accessible name. Defaults to `'SUQO — Secure payment'`               |
-| `className`     | `string`                             | On the container                                                                  |
-| `style`         | `CSSProperties`                      | On the container, merged **last**, so you can override anything we set            |
-| `onReady`       | `() => void`                         | The block is on screen, payable or not                                            |
-| `onSuccess`     | `(params, message?) => void`         | Exactly once per attempt                                                          |
-| `onFailure`     | `(status, params, message?) => void` | Exactly once per attempt. `'cancelled' \| 'failed'`                               |
-| `onUnavailable` | `(reason) => void`                   | The session cannot be paid at all. **Not** a payment outcome                      |
-| `onLoadError`   | `(error) => void`                    | A load deadline expired. The failure panel renders regardless — this is telemetry |
-| `onIntent`      | `(url) => void`                      | A bank/wallet deeplink. **We never navigate on it**                               |
+| Prop                  | Type                                 | Notes                                                                                                                        |
+| --------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | `string`                             | **Required.** The checkout session id, e.g. `cks_9f2c41a8`                                                                   |
+| `mode`                | `'live' \| 'sandbox'`                | `'live'` → `app.suqo.ai`, `'sandbox'` → `test.suqo.ai`. Defaults to sandbox                                                  |
+| `origin`              | `string`                             | Where the checkout is served from. **Overrides `mode`** when set                                                             |
+| `theme`               | `string`                             | `'dark'` for SUQO's built-in dark palette. Overrides every colour option below. See [Theming the embed](#theming-the-embed). |
+| `backgroundColor`     | `string`                             | The embed's background colour, 3- or 6-digit hex. See [Theming the embed](#theming-the-embed).                               |
+| `textColor`           | `string`                             | The embed's text colour, 3- or 6-digit hex. See [Theming the embed](#theming-the-embed).                                     |
+| `borderColor`         | `string`                             | The embed's border colour, 3- or 6-digit hex. See [Theming the embed](#theming-the-embed).                                   |
+| `borderSelectedColor` | `string`                             | The embed's selected-border colour, 3- or 6-digit hex. See [Theming the embed](#theming-the-embed).                          |
+| `primaryColor`        | `string`                             | The embed's primary/accent colour, 3- or 6-digit hex. See [Theming the embed](#theming-the-embed).                           |
+| `title`               | `string`                             | The iframe's accessible name. Defaults to `'SUQO — Secure payment'`                                                          |
+| `className`           | `string`                             | On the container                                                                                                             |
+| `style`               | `CSSProperties`                      | On the container, merged **last**, so you can override anything we set                                                       |
+| `onReady`             | `() => void`                         | The block is on screen, payable or not                                                                                       |
+| `onSuccess`           | `(params, message?) => void`         | Exactly once per attempt                                                                                                     |
+| `onFailure`           | `(status, params, message?) => void` | Exactly once per attempt. `'cancelled' \| 'failed'`                                                                          |
+| `onUnavailable`       | `(reason) => void`                   | The session cannot be paid at all. **Not** a payment outcome                                                                 |
+| `onLoadError`         | `(error) => void`                    | A load deadline expired. The failure panel renders regardless — this is telemetry                                            |
+| `onIntent`            | `(url) => void`                      | A bank/wallet deeplink. **We never navigate on it**                                                                          |
 
 Callbacks are read at the moment a message arrives, never captured. Writing them inline as
 arrow functions is safe: the props change identity every render, the frame does not remount,
@@ -258,6 +264,33 @@ a payment in flight — the buyer may be mid-OTP — to protect a callback whose
 gone. Left alone they finish, see the success card, and the webhook fires: the UI signal is
 lost, the money signal is not. The window _is_ closed if the whole page goes away, since by
 then there is nothing left to report to at all.
+
+## Theming the embed
+
+Three cases, in priority order:
+
+1. `theme="dark"` — SUQO's built-in dark palette. Overrides every colour prop below.
+2. No `theme`, one or more of `backgroundColor` / `textColor` / `borderColor` /
+   `borderSelectedColor` / `primaryColor` — the embedded page takes whichever of your colours
+   you give it and keeps its own default for the rest.
+3. Neither — SUQO's light defaults.
+
+Colours are 3- or 6-digit hex, with or without a leading `#` (`#fff`, `fff`, `#00A86B` all
+work). An invalid value is always dropped. Two contrast guards apply on top of that:
+`backgroundColor` and `textColor` are checked **as a pair** against WCAG AA (4.5:1) — if you set
+only one, it's checked against SUQO's default for the other, and a failing pair drops **both**,
+not just the one you set — so a dark `backgroundColor` needs a light `textColor` alongside it,
+or it won't take effect at all. `primaryColor` is checked on its own, against the Pay button's
+white label (3:1), and dropped alone if it fails. `borderColor` and `borderSelectedColor` have
+no contrast check. None of this validation happens in this package — it all happens on the
+checkout page's own side, and a value it rejects just falls back to its own default.
+
+It's safe to ship ahead of a SUQO deployment that doesn't yet understand these params: unknown
+hash fragments are simply ignored there, so an older checkout keeps rendering its own defaults.
+
+These six props are read once, when the block first mounts for a given `id`. Changing one on an
+already-mounted `<SUQOCheckout>` has no effect until `id` (or `mode`/`origin`) also changes —
+unlike the rest of this component's props, there is no live update.
 
 ## Rendering more than one
 
