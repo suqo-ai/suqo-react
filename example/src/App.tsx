@@ -21,6 +21,16 @@ export function App() {
   const [twin, setTwin] = useState(false)
   const [lines, setLines] = useState<LogLine[]>([])
 
+  // Read once, at first mount, same as the other props — see "Theming the embed" in
+  // README.md. Changing one of these while a block is already mounted has no visible effect
+  // until the block remounts, which is why the field disables rather than live-updating.
+  const [theme, setTheme] = useState<'' | 'dark'>('')
+  const [backgroundColor, setBackgroundColor] = useState('')
+  const [textColor, setTextColor] = useState('')
+  const [borderColor, setBorderColor] = useState('')
+  const [borderSelectedColor, setBorderSelectedColor] = useState('')
+  const [primaryColor, setPrimaryColor] = useState('')
+
   const origin = originOverride.trim() === '' ? undefined : originOverride
   const resolvedOrigin = useMemo(() => normaliseOrigin(origin, mode), [origin, mode])
 
@@ -35,6 +45,12 @@ export function App() {
       id={id}
       mode={mode}
       origin={origin}
+      theme={theme}
+      backgroundColor={backgroundColor}
+      textColor={textColor}
+      borderColor={borderColor}
+      borderSelectedColor={borderSelectedColor}
+      primaryColor={primaryColor}
       onReady={() => log(label, 'onReady')}
       onSuccess={(params, message) =>
         log(label, `onSuccess ${JSON.stringify(params)} ${message ?? ''}`)
@@ -45,7 +61,7 @@ export function App() {
       onUnavailable={(reason) => log(label, `onUnavailable ${reason}`)}
       onLoadError={(error) => log(label, `onLoadError ${error.stage} ${error.detail}`)}
       onIntent={(intent) => {
-        window.location.href = intent;
+        window.location.href = intent
       }}
     />
   )
@@ -128,6 +144,81 @@ export function App() {
           <div className="origin-readout">
             <span className={`dot ${mode === 'live' ? 'is-danger' : 'is-safe'}`} />
             resolved origin: {resolvedOrigin}
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-label">Theme</div>
+
+          <div className="field-row">
+            <label>Dark theme</label>
+            <button
+              type="button"
+              className={`btn ${theme === 'dark' ? 'is-on' : ''}`}
+              onClick={() => setTheme((value) => (value === 'dark' ? '' : 'dark'))}
+            >
+              {theme === 'dark' ? 'On — overrides colours below' : 'Off'}
+            </button>
+          </div>
+
+          <div className="field-row">
+            <label htmlFor="background-color">backgroundColor</label>
+            <input
+              id="background-color"
+              value={backgroundColor}
+              onChange={(event) => setBackgroundColor(event.target.value)}
+              placeholder="#101010"
+              disabled={theme === 'dark'}
+            />
+          </div>
+
+          <div className="field-row">
+            <label htmlFor="text-color">textColor</label>
+            <input
+              id="text-color"
+              value={textColor}
+              onChange={(event) => setTextColor(event.target.value)}
+              placeholder="#ffffff"
+              disabled={theme === 'dark'}
+            />
+          </div>
+
+          <div className="field-row">
+            <label htmlFor="border-color">borderColor</label>
+            <input
+              id="border-color"
+              value={borderColor}
+              onChange={(event) => setBorderColor(event.target.value)}
+              placeholder="#333333"
+              disabled={theme === 'dark'}
+            />
+          </div>
+
+          <div className="field-row">
+            <label htmlFor="border-selected-color">borderSelectedColor</label>
+            <input
+              id="border-selected-color"
+              value={borderSelectedColor}
+              onChange={(event) => setBorderSelectedColor(event.target.value)}
+              placeholder="#00a86b"
+              disabled={theme === 'dark'}
+            />
+          </div>
+
+          <div className="field-row">
+            <label htmlFor="primary-color">primaryColor</label>
+            <input
+              id="primary-color"
+              value={primaryColor}
+              onChange={(event) => setPrimaryColor(event.target.value)}
+              placeholder="#00a86b"
+              disabled={theme === 'dark'}
+            />
+          </div>
+
+          <div className="origin-readout">
+            <span className="dot is-safe" />
+            Read once at mount — Unmount then Mount again (or "Change the id") to pick up a change.
           </div>
         </section>
 

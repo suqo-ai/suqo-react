@@ -15,6 +15,47 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('theming', () => {
+  it('carries a single theme param in the iframe src hash', () => {
+    render(<SUQOCheckout id="cks_a" origin={ORIGIN} theme="dark" />)
+    expect(frame().src).toBe(
+      `${ORIGIN}/c/cks_a#parentOrigin=${encodeURIComponent(window.location.origin)}&theme=dark`
+    )
+  })
+
+  it('carries multiple colour params alongside parentOrigin', () => {
+    render(
+      <SUQOCheckout
+        id="cks_a"
+        origin={ORIGIN}
+        backgroundColor="#101010"
+        textColor="#FFFFFF"
+      />
+    )
+    expect(frame().src).toContain('&backgroundColor=%23101010&textColor=%23FFFFFF')
+  })
+
+  it('omits every theme key when none is set, same as before this feature existed', () => {
+    render(<SUQOCheckout id="cks_a" origin={ORIGIN} />)
+    expect(frame().src).toBe(
+      `${ORIGIN}/c/cks_a#parentOrigin=${encodeURIComponent(window.location.origin)}`
+    )
+  })
+
+  it('freezes theme props at first mount — a later change does not alter the mounted src', () => {
+    function Harness({ theme }: { theme?: string }) {
+      return <SUQOCheckout id="cks_a" origin={ORIGIN} theme={theme} />
+    }
+    const { rerender } = render(<Harness theme="dark" />)
+    const srcAfterMount = frame().src
+    expect(srcAfterMount).toContain('theme=dark')
+
+    rerender(<Harness theme="light" />)
+
+    expect(frame().src).toBe(srcAfterMount)
+  })
+})
+
 describe('resize', () => {
   it('writes the reported height, plus whatever border the host put on the iframe', () => {
     render(<SUQOCheckout id="cks_a" origin={ORIGIN} />)

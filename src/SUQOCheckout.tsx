@@ -6,7 +6,13 @@ import { FailurePanel } from './FailurePanel'
 import { createHostInstance, type HostInstance, type HostPhase } from './instance'
 import { Spinner } from './Spinner'
 import type { FailureStatus, LoadError, ResultParams, UnavailableReason } from './types'
-import { frameUrl, hostedCheckoutUrl, normaliseOrigin, type CheckoutMode } from './urls'
+import {
+  frameUrl,
+  hostedCheckoutUrl,
+  normaliseOrigin,
+  type CheckoutMode,
+  type FrameThemeParams,
+} from './urls'
 import { useLatest } from './useLatest'
 
 export interface SUQOCheckoutProps {
@@ -18,6 +24,25 @@ export interface SUQOCheckoutProps {
 
   /** Where the checkout is served from. Overrides `mode` when set. */
   origin?: string | undefined
+
+  /**
+   * `'dark'` for SUQO's built-in dark palette. Overrides every colour option below. Read once,
+   * at first mount — see "Theming the embed" in README.md.
+   */
+  theme?: string | undefined
+  /** The embed's background colour, 3- or 6-digit hex. See "Theming the embed" in README.md. */
+  backgroundColor?: string | undefined
+  /** The embed's text colour, 3- or 6-digit hex. See "Theming the embed" in README.md. */
+  textColor?: string | undefined
+  /** The embed's border colour, 3- or 6-digit hex. See "Theming the embed" in README.md. */
+  borderColor?: string | undefined
+  /**
+   * The embed's selected-border colour, 3- or 6-digit hex. See "Theming the embed" in
+   * README.md.
+   */
+  borderSelectedColor?: string | undefined
+  /** The embed's primary/accent colour, 3- or 6-digit hex. See "Theming the embed" in README.md. */
+  primaryColor?: string | undefined
 
   /** The iframe's accessible name. */
   title?: string | undefined
@@ -103,6 +128,12 @@ export function SUQOCheckout({
   id,
   mode,
   origin,
+  theme,
+  backgroundColor,
+  textColor,
+  borderColor,
+  borderSelectedColor,
+  primaryColor,
   title = 'SUQO — Secure payment',
   className,
   style,
@@ -127,6 +158,23 @@ export function SUQOCheckout({
     onIntent,
   })
 
+  // Same reason as `handlers`, not just the same shape: these are read once, at the moment
+  // `frameUrl(...)` below is built, and never again. Putting the six raw values in the effect's
+  // dependency array instead would make a theme-only change re-run the effect — the
+  // `instanceKey` guard below correctly skips creating a new instance, but `instance.start()`
+  // still runs again, and its `armLoad()` is only idempotent while LOAD is still outstanding.
+  // Once the real `load` event has cleared it, a stray prop change would re-arm a fresh 20s
+  // timer on a frame that already loaded. A stable ref sidesteps that: it never appears as an
+  // effect dependency, so it can never re-trigger the effect on its own.
+  const themeParams = useLatest<FrameThemeParams>({
+    theme,
+    backgroundColor,
+    textColor,
+    borderColor,
+    borderSelectedColor,
+    primaryColor,
+  })
+
   const [phase, setPhase] = useState<HostPhase>({ name: 'loading' })
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const instanceRef = useRef<HostInstance | null>(null)
@@ -146,7 +194,7 @@ export function SUQOCheckout({
     if (previous === null || previous.key !== instanceKey) {
       instanceRef.current = createHostInstance({
         key: instanceKey,
-        frameUrl: frameUrl(resolvedOrigin, id, window.location.origin),
+        frameUrl: frameUrl(resolvedOrigin, id, window.location.origin, themeParams.current),
         frameOrigin: resolvedOrigin,
         hostedUrl: hostedCheckoutUrl(resolvedOrigin, id),
         handlers,
@@ -165,7 +213,7 @@ export function SUQOCheckout({
     // synchronous teardown here would drop any `suqo:alive` landing in the gap, leaving the
     // ready deadline unarmed and painting a failure panel over a working block 20s later.
     return () => instance.scheduleDestroy()
-  }, [instanceKey, id, resolvedOrigin, handlers])
+  }, [instanceKey, id, resolvedOrigin, handlers, themeParams])
 
   return (
     <div
