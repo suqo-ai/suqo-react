@@ -1,6 +1,6 @@
 {
   "name": "@suqo/react",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "description": "Collect a SUQO payment in a React app. Renders inline, no gateway integration required.",
   "license": "MIT",
   "type": "module",
